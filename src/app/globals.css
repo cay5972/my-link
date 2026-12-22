@@ -1,26 +1,99 @@
 @import "tailwindcss";
 
+/* 치지직 디자인 토큰 (design.md 기준: 다크 기본, [data-theme="light"] 라이트) */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg-weak: #0e0f10;
+  --bg-base: #141517;
+  --surface-weaker: #1c1d1f;
+  --surface-weak: #202224;
+  --surface-base: #2e3033;
+  --surface-strong: #4d4d4d;
+  --surface-strongest: #dfe2ea;
+
+  --text-primary: #ffffff;
+  --text-secondary: #dfe2ea;
+  --text-tertiary: #9da5b6;
+  --text-weak: #697183;
+
+  --border-weak: #2e3033;
+  --border-base: #4d4d4d;
+
+  --brand-fill: #00ffa3;
+  --brand-fill-text: #0e0f10;
+  --brand-stronger: #00e693;
+  --brand-strong: #00cc82;
+  --brand-base: #009962;
+  --brand-text: #00cc82;
+  --brand-chip-border: #009962;
+
+  --shadow-card: 0 4px 4px oklch(0 0 0 / 0.2), 0 4px 4px oklch(0 0 0 / 0.3);
+  --shadow-level-3: 0 3px 9px 3px oklch(0 0 0 / 0.2), 0 3px 3px 0 oklch(0 0 0 / 0.3);
+  --interaction-darken-hover: rgba(0, 0, 0, 0.05);
+  --interaction-lighten-hover: rgba(255, 255, 255, 0.05);
+}
+
+[data-theme="light"] {
+  --bg-weak: #f9f9f9;
+  --bg-base: #ffffff;
+  --surface-weaker: #f0f1f2;
+  --surface-weak: #f0f1f2;
+  --surface-base: #e1e1e5;
+  --surface-strong: #d0d1d3;
+  --surface-strongest: #141517;
+
+  --text-primary: #0e0f10;
+  --text-secondary: #202224;
+  --text-tertiary: #4d4d4d;
+  --text-weak: #6d6e70;
+
+  --border-weak: #d0d1d3;
+  --border-base: #c0c1c2;
+
+  --brand-fill: #1bb373;
+  --brand-fill-text: #ffffff;
+  --brand-stronger: #32bb81;
+  --brand-strong: #49c28f;
+  --brand-base: #76d1ab;
+  --brand-text: #1a9662;
+  --brand-chip-border: #49c28f;
+
+  --shadow-card: 0 4px 4px rgba(0, 0, 0, 0.05), 0 4px 4px rgba(0, 0, 0, 0.1);
+  --shadow-level-3: 0 3px 9px 3px rgba(0, 0, 0, 0.05), 0 3px 3px 0 rgba(0, 0, 0, 0.1);
+  --interaction-darken-hover: rgba(255, 255, 255, 0.05);
+  --interaction-lighten-hover: rgba(0, 0, 0, 0.05);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --color-background: var(--bg-base);
+  --color-foreground: var(--text-primary);
+  --font-sans: "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Helvetica Neue", Helvetica, NanumGothic, "Malgun Gothic", sans-serif;
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+body {
+  background: var(--bg-weak);
+  color: var(--text-primary);
+  font-family: "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Helvetica Neue", Helvetica, NanumGothic, "Malgun Gothic", sans-serif;
+  letter-spacing: -0.3px;
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* design.md 상태 오버레이 규칙 */
+.btn-chzzk-primary {
+  background-color: var(--brand-fill);
+  color: var(--brand-fill-text);
+  transition: background-image 0.15s ease;
+}
+
+.btn-chzzk-primary:hover {
+  background-image: linear-gradient(var(--interaction-darken-hover), var(--interaction-darken-hover));
+}
+
+.btn-chzzk-secondary {
+  background-color: var(--surface-base);
+  color: var(--text-primary);
+  transition: background-image 0.15s ease;
+}
+
+.btn-chzzk-secondary:hover {
+  background-image: linear-gradient(var(--interaction-lighten-hover), var(--interaction-lighten-hover));
 }
