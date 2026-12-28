@@ -1,7 +1,8 @@
 "use client";
 
+import * as React from "react";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Loader2 } from "lucide-react";
 import { AddLinkDialog } from "@/components/add-link-dialog";
 import { LinkList } from "@/components/link-list";
 import { ProfileHeader } from "@/components/profile-header";
@@ -13,9 +14,24 @@ export function LinksBoard() {
   const profile = useLinkStore((state) => state.profile);
   const links = useLinkStore((state) => state.links);
   const viewMode = useLinkStore((state) => state.viewMode);
+  const isLoading = useLinkStore((state) => state.isLoading);
+  const isRefreshing = useLinkStore((state) => state.isRefreshing);
+  const isSaving = useLinkStore((state) => state.isSaving);
+  const hasLoaded = useLinkStore((state) => state.hasLoaded);
+  const loadError = useLinkStore((state) => state.loadError);
   const setViewMode = useLinkStore((state) => state.setViewMode);
+  const fetchLinks = useLinkStore((state) => state.fetchLinks);
 
   const isOwner = viewMode === "owner";
+  const statusText = isSaving
+    ? "저장 중..."
+    : isRefreshing
+      ? "갱신 중..."
+      : null;
+
+  React.useEffect(() => {
+    void fetchLinks();
+  }, [fetchLinks]);
 
   return (
     <Card className="mx-auto w-full max-w-[420px] gap-0 overflow-hidden">
@@ -60,7 +76,53 @@ export function LinksBoard() {
       <ProfileHeader profile={profile} />
 
       <CardContent className="pb-6 sm:pb-8">
-        <LinkList links={links} />
+        {statusText && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mb-3 flex items-center justify-end gap-1.5 text-[12px] font-medium text-muted-foreground"
+          >
+            <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
+            <span>{statusText}</span>
+          </div>
+        )}
+        {isLoading && links.length === 0 ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex items-center justify-center gap-2 py-6 text-[13px] text-muted-foreground"
+          >
+            <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+            <span>링크를 불러오는 중...</span>
+          </div>
+        ) : loadError && links.length === 0 ? (
+          <div className="flex flex-col items-center gap-3 py-6 text-center">
+            <p className="text-[13px] text-destructive">{loadError}</p>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={() => void fetchLinks()}
+            >
+              다시 시도
+            </Button>
+          </div>
+        ) : hasLoaded && links.length === 0 ? (
+          <p className="py-6 text-center text-[13px] text-muted-foreground">
+            등록된 링크가 없습니다.
+          </p>
+        ) : (
+          <div
+            aria-busy={isRefreshing || isSaving}
+            className={
+              isRefreshing || isSaving
+                ? "opacity-60 transition-opacity"
+                : "transition-opacity"
+            }
+          >
+            <LinkList links={links} />
+          </div>
+        )}
         {isOwner && <AddLinkDialog />}
         <p className="mt-4 text-center text-[11px] text-muted-foreground">
           추가한 링크는 Firestore(users/anonymous/links)에 저장됩니다

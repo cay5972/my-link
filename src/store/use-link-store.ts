@@ -1,9 +1,16 @@
 "use client";
 
-import { addDoc, collection, serverTimestamp } from "firebase/firestore";
+import {
+  addDoc,
+  collection,
+  getDocs,
+  orderBy,
+  query,
+  serverTimestamp,
+  Timestamp,
+} from "firebase/firestore";
 import { create } from "zustand";
 import {
-  DEFAULT_LINKS,
   DEFAULT_PROFILE,
   type LinkItem,
   type ProfileData,
@@ -37,8 +44,13 @@ interface LinkStoreState {
   profile: ProfileData;
   links: LinkItem[];
   viewMode: ViewMode;
+  isLoading: boolean;
+  isRefreshing: boolean;
+  hasLoaded: boolean;
+  loadError: string | null;
   isSaving: boolean;
   setViewMode: (mode: ViewMode) => void;
+  fetchLinks: (options?: { isRefresh?: boolean }) => Promise<void>;
   addPlaylistLink: (
     rawTitle: string,
     rawUrl: string,
@@ -50,16 +62,72 @@ const ANONYMOUS_LINKS_COLLECTION = collection(db, "users", "anonymous", "links")
 
 /**
  * 마이링크 상태 스토어
- * - 링크 추가 시 Cloud Firestore(`users/anonymous/links`)에 저장합니다.
+ * - 페이지 로드 시 Cloud Firestore(`users/anonymous/links`)에서 createdAt 최신순으로 불러옵니다.
+ * - 링크 추가 시 Cloud Firestore(`users/anonymous/links`)에 저장 후 목록을 갱신합니다.
  * - 저장 필드: title, url, createdAt(serverTimestamp), updatedAt(serverTimestamp)
  */
 export const useLinkStore = create<LinkStoreState>((set, get) => ({
   profile: DEFAULT_PROFILE,
-  links: DEFAULT_LINKS,
+  links: [],
   viewMode: "owner",
+  isLoading: false,
+  isRefreshing: false,
+  hasLoaded: false,
+  loadError: null,
   isSaving: false,
 
   setViewMode: (mode) => set({ viewMode: mode }),
+
+  fetchLinks: async (options) => {
+    const isRefresh = options?.isRefresh ?? get().hasLoaded;
+    set(
+      isRefresh
+        ? { isRefreshing: true, loadError: null }
+        : { isLoading: true, loadError: null }
+    );
+
+    try {
+      const linksQuery = query(
+        ANONYMOUS_LINKS_COLLECTION,
+        orderBy("createdAt", "desc")
+      );
+      const snapshot = await getDocs(linksQuery);
+      const loadedLinks: LinkItem[] = snapshot.docs.map((doc) => {
+        const data = doc.data();
+        const createdAt =
+          data.createdAt instanceof Timestamp
+            ? data.createdAt.toDate().toISOString()
+            : typeof data.createdAt === "string"
+              ? data.createdAt
+              : "";
+
+        return {
+          id: doc.id,
+          title: typeof data.title === "string" ? data.title : "",
+          url: typeof data.url === "string" ? data.url : "",
+          createdAt,
+        };
+      });
+
+      set({
+        links: loadedLinks,
+        isLoading: false,
+        isRefreshing: false,
+        hasLoaded: true,
+        loadError: null,
+      });
+    } catch {
+      if (isRefresh) {
+        set({ isRefreshing: false });
+      } else {
+        set({
+          isLoading: false,
+          hasLoaded: true,
+          loadError: "링크 목록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.",
+        });
+      }
+    }
+  },
 
   addPlaylistLink: async (rawTitle, rawUrl, options) => {
     const { links, isSaving } = get();
@@ -113,9 +181,10 @@ export const useLinkStore = create<LinkStoreState>((set, get) => ({
       };
 
       set((state) => ({
-        links: [...state.links, newLink],
+        links: [newLink, ...state.links],
         isSaving: false,
       }));
+      void get().fetchLinks({ isRefresh: true });
       return { ok: true };
     } catch {
       set({ isSaving: false });

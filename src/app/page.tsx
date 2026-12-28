@@ -1,10 +1,9 @@
-import Link from "next/link";
-import { LinkList } from "@/components/link-list";
+import { HomeLinksSection } from "@/components/home-links-section";
 import { SocialLinks } from "@/components/social-links";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { DUMMY_LINKS, DUMMY_SOCIAL_LINKS } from "@/data/links";
+import { DUMMY_SOCIAL_LINKS } from "@/data/links";
 import { cn } from "@/lib/utils";
 
 // 메인 페이지: 기존 프로필 카드 + 더미 소셜 미디어 + 강의 링크 목록 통합
@@ -129,21 +128,8 @@ export default function Home() {
             </a>
           </div>
 
-          {/* 구분선 + 통합된 링크 목록 */}
-          <div className="mt-6 border-t border-border pt-5">
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <h2 className="text-[14px] font-semibold tracking-[-0.3px] text-foreground">
-                모아둔 링크
-              </h2>
-              <Link
-                href="/links"
-                className="text-[12px] font-medium text-brand-text transition-colors hover:text-primary"
-              >
-                링크 페이지 보기 →
-              </Link>
-            </div>
-            <LinkList links={DUMMY_LINKS} />
-          </div>
+          {/* 구분선 + Firestore 연동 링크 목록 및 추가 */}
+          <HomeLinksSection />
         </div>
       </Card>
     </main>

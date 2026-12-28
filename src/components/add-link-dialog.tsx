@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { AlertTriangle, Plus } from "lucide-react";
+import { AlertTriangle, Loader2, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -132,7 +132,7 @@ export function AddLinkDialog() {
         <DialogHeader>
           <DialogTitle>링크 추가</DialogTitle>
           <DialogDescription>
-            제목과 유튜브 재생목록 주소를 입력하면 목록 맨 아래에 추가됩니다.
+            제목과 유튜브 재생목록 주소를 입력하면 목록 맨 위에 추가됩니다.
           </DialogDescription>
         </DialogHeader>
 
@@ -264,7 +264,14 @@ export function AddLinkDialog() {
                   disabled={isSaving}
                   onClick={() => void submitLink(true)}
                 >
-                  {isSaving ? "저장 중..." : "그래도 추가"}
+                  {isSaving ? (
+                    <>
+                      <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
+                      저장 중...
+                    </>
+                  ) : (
+                    "그래도 추가"
+                  )}
                 </Button>
               </div>
             </div>
@@ -281,7 +288,14 @@ export function AddLinkDialog() {
                 취소
               </Button>
               <Button type="submit" variant="default" disabled={isSaving}>
-                {isSaving ? "저장 중..." : "추가하기"}
+                {isSaving ? (
+                  <>
+                    <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+                    저장 중...
+                  </>
+                ) : (
+                  "추가하기"
+                )}
               </Button>
             </DialogFooter>
           )}
