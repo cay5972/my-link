@@ -63,7 +63,7 @@ export function LinksBoard() {
         <LinkList links={links} />
         {isOwner && <AddLinkDialog />}
         <p className="mt-4 text-center text-[11px] text-muted-foreground">
-          로컬 메모리 상태 · 새로고침하면 초기 목록으로 돌아갑니다
+          추가한 링크는 Firestore(users/anonymous/links)에 저장됩니다
         </p>
       </CardContent>
     </Card>

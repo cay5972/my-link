@@ -1,5 +1,6 @@
 import { getApp, getApps, initializeApp, type FirebaseOptions } from "firebase/app";
 import { getAnalytics, isSupported, type Analytics } from "firebase/analytics";
+import { getFirestore } from "firebase/firestore";
 
 const firebaseConfig: FirebaseOptions = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -16,6 +17,11 @@ const firebaseConfig: FirebaseOptions = {
  */
 export const firebaseApp =
   getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
+
+/**
+ * Cloud Firestore 인스턴스
+ */
+export const db = getFirestore(firebaseApp);
 
 let analyticsInstance: Analytics | null = null;
 

@@ -22,6 +22,7 @@ import { useLinkStore, type AddLinkErrors } from "@/store/use-link-store";
 
 export function AddLinkDialog() {
   const links = useLinkStore((state) => state.links);
+  const isSaving = useLinkStore((state) => state.isSaving);
   const addPlaylistLink = useLinkStore((state) => state.addPlaylistLink);
 
   const [open, setOpen] = React.useState(false);
@@ -55,6 +56,7 @@ export function AddLinkDialog() {
   };
 
   const handleOpenChange = (nextOpen: boolean) => {
+    if (isSaving && !nextOpen) return;
     setOpen(nextOpen);
     if (!nextOpen) {
       resetForm();
@@ -66,6 +68,7 @@ export function AddLinkDialog() {
     setErrors((prev) => ({
       ...prev,
       title: result.ok ? undefined : result.error,
+      form: undefined,
     }));
   };
 
@@ -74,11 +77,12 @@ export function AddLinkDialog() {
     setErrors((prev) => ({
       ...prev,
       url: result.ok ? undefined : result.error,
+      form: undefined,
     }));
   };
 
-  const submitLink = (allowNonPlaylist: boolean) => {
-    const result = addPlaylistLink(title, url, { allowNonPlaylist });
+  const submitLink = async (allowNonPlaylist: boolean) => {
+    const result = await addPlaylistLink(title, url, { allowNonPlaylist });
 
     if (result.ok) {
       resetForm();
@@ -105,7 +109,7 @@ export function AddLinkDialog() {
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    submitLink(false);
+    void submitLink(false);
   };
 
   return (
@@ -156,11 +160,12 @@ export function AddLinkDialog() {
               id="playlist-title"
               type="text"
               value={title}
+              disabled={isSaving}
               onChange={(event) => {
                 const nextValue = event.target.value;
                 setTitle(nextValue);
                 if (confirmMessage) setConfirmMessage(null);
-                if (errors.title) {
+                if (errors.title || errors.form) {
                   validateTitleField(nextValue);
                 }
               }}
@@ -193,11 +198,12 @@ export function AddLinkDialog() {
               id="playlist-url"
               type="url"
               value={url}
+              disabled={isSaving}
               onChange={(event) => {
                 const nextValue = event.target.value;
                 setUrl(nextValue);
                 if (confirmMessage) setConfirmMessage(null);
-                if (errors.url) {
+                if (errors.url || errors.form) {
                   validateUrlField(nextValue);
                 }
               }}
@@ -217,6 +223,15 @@ export function AddLinkDialog() {
             )}
           </div>
 
+          {errors.form && (
+            <p
+              role="alert"
+              className="rounded-[8px] border border-destructive/40 bg-destructive/10 px-3 py-2 text-[12px] font-medium text-destructive"
+            >
+              {errors.form}
+            </p>
+          )}
+
           {confirmMessage && (
             <div
               role="alert"
@@ -234,6 +249,7 @@ export function AddLinkDialog() {
                   type="button"
                   size="sm"
                   variant="secondary"
+                  disabled={isSaving}
                   onClick={() => {
                     setConfirmMessage(null);
                     urlInputRef.current?.focus();
@@ -245,9 +261,10 @@ export function AddLinkDialog() {
                   type="button"
                   size="sm"
                   variant="default"
-                  onClick={() => submitLink(true)}
+                  disabled={isSaving}
+                  onClick={() => void submitLink(true)}
                 >
-                  그래도 추가
+                  {isSaving ? "저장 중..." : "그래도 추가"}
                 </Button>
               </div>
             </div>
@@ -258,12 +275,13 @@ export function AddLinkDialog() {
               <Button
                 type="button"
                 variant="secondary"
+                disabled={isSaving}
                 onClick={() => handleOpenChange(false)}
               >
                 취소
               </Button>
-              <Button type="submit" variant="default">
-                추가하기
+              <Button type="submit" variant="default" disabled={isSaving}>
+                {isSaving ? "저장 중..." : "추가하기"}
               </Button>
             </DialogFooter>
           )}

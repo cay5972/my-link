@@ -1,5 +1,6 @@
 "use client";
 
+import { addDoc, collection, serverTimestamp } from "firebase/firestore";
 import { create } from "zustand";
 import {
   DEFAULT_LINKS,
@@ -7,6 +8,7 @@ import {
   type LinkItem,
   type ProfileData,
 } from "@/data/links";
+import { db } from "@/lib/firebase";
 import {
   validateLinkTitle,
   validateYoutubePlaylistUrl,
@@ -17,6 +19,7 @@ export type ViewMode = "owner" | "visitor";
 export interface AddLinkErrors {
   title?: string;
   url?: string;
+  form?: string;
 }
 
 interface AddLinkOptions {
@@ -34,28 +37,36 @@ interface LinkStoreState {
   profile: ProfileData;
   links: LinkItem[];
   viewMode: ViewMode;
+  isSaving: boolean;
   setViewMode: (mode: ViewMode) => void;
   addPlaylistLink: (
     rawTitle: string,
     rawUrl: string,
     options?: AddLinkOptions
-  ) => AddLinkResult;
+  ) => Promise<AddLinkResult>;
 }
 
+const ANONYMOUS_LINKS_COLLECTION = collection(db, "users", "anonymous", "links");
+
 /**
- * 마이링크 로컬 상태 스토어 (메모리/RAM 전용)
- * - 이번 실습에서는 Firebase/localStorage 없이 브라우저 메모리에만 저장합니다.
- * - 페이지를 새로고침하거나 탭을 닫으면 DEFAULT_LINKS 초기 상태로 돌아갑니다.
+ * 마이링크 상태 스토어
+ * - 링크 추가 시 Cloud Firestore(`users/anonymous/links`)에 저장합니다.
+ * - 저장 필드: title, url, createdAt(serverTimestamp), updatedAt(serverTimestamp)
  */
 export const useLinkStore = create<LinkStoreState>((set, get) => ({
   profile: DEFAULT_PROFILE,
   links: DEFAULT_LINKS,
   viewMode: "owner",
+  isSaving: false,
 
   setViewMode: (mode) => set({ viewMode: mode }),
 
-  addPlaylistLink: (rawTitle, rawUrl, options) => {
-    const { links } = get();
+  addPlaylistLink: async (rawTitle, rawUrl, options) => {
+    const { links, isSaving } = get();
+    if (isSaving) {
+      return { ok: false };
+    }
+
     const titleValidation = validateLinkTitle(
       rawTitle,
       links.map((item) => item.title)
@@ -85,15 +96,35 @@ export const useLinkStore = create<LinkStoreState>((set, get) => ({
       };
     }
 
-    const idSuffix = urlValidation.playlistId ?? "link";
-    const newLink: LinkItem = {
-      id: `link-${idSuffix}-${Date.now()}`,
-      title: titleValidation.trimmedTitle,
-      url: urlValidation.normalizedUrl,
-      createdAt: new Date().toISOString(),
-    };
+    set({ isSaving: true });
+    try {
+      const docRef = await addDoc(ANONYMOUS_LINKS_COLLECTION, {
+        title: titleValidation.trimmedTitle,
+        url: urlValidation.normalizedUrl,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
 
-    set({ links: [...links, newLink] });
-    return { ok: true };
+      const newLink: LinkItem = {
+        id: docRef.id,
+        title: titleValidation.trimmedTitle,
+        url: urlValidation.normalizedUrl,
+        createdAt: new Date().toISOString(),
+      };
+
+      set((state) => ({
+        links: [...state.links, newLink],
+        isSaving: false,
+      }));
+      return { ok: true };
+    } catch {
+      set({ isSaving: false });
+      return {
+        ok: false,
+        errors: {
+          form: "Firestore에 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+        },
+      };
+    }
   },
 }));
