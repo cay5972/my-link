@@ -7,7 +7,10 @@ import {
   type LinkItem,
   type ProfileData,
 } from "@/data/links";
-import { validateYoutubePlaylistUrl } from "@/lib/youtube";
+import {
+  validateLinkTitle,
+  validateYoutubePlaylistUrl,
+} from "@/lib/youtube";
 
 export type ViewMode = "owner" | "visitor";
 
@@ -16,9 +19,15 @@ export interface AddLinkErrors {
   url?: string;
 }
 
+interface AddLinkOptions {
+  allowNonPlaylist?: boolean;
+}
+
 interface AddLinkResult {
   ok: boolean;
   errors?: AddLinkErrors;
+  needsConfirmation?: boolean;
+  warning?: string;
 }
 
 interface LinkStoreState {
@@ -26,7 +35,11 @@ interface LinkStoreState {
   links: LinkItem[];
   viewMode: ViewMode;
   setViewMode: (mode: ViewMode) => void;
-  addPlaylistLink: (rawTitle: string, rawUrl: string) => AddLinkResult;
+  addPlaylistLink: (
+    rawTitle: string,
+    rawUrl: string,
+    options?: AddLinkOptions
+  ) => AddLinkResult;
 }
 
 /**
@@ -41,30 +54,42 @@ export const useLinkStore = create<LinkStoreState>((set, get) => ({
 
   setViewMode: (mode) => set({ viewMode: mode }),
 
-  addPlaylistLink: (rawTitle, rawUrl) => {
+  addPlaylistLink: (rawTitle, rawUrl, options) => {
     const { links } = get();
-    const trimmedTitle = rawTitle.trim();
-    const validation = validateYoutubePlaylistUrl(
+    const titleValidation = validateLinkTitle(
+      rawTitle,
+      links.map((item) => item.title)
+    );
+    const urlValidation = validateYoutubePlaylistUrl(
       rawUrl,
       links.map((item) => item.url)
     );
 
     const errors: AddLinkErrors = {};
-    if (!trimmedTitle) {
-      errors.title = "제목을 입력해 주세요";
+    if (!titleValidation.ok) {
+      errors.title = titleValidation.error;
     }
-    if (!validation.ok) {
-      errors.url = validation.error;
+    if (!urlValidation.ok) {
+      errors.url = urlValidation.error;
     }
 
-    if (errors.title || errors.url || !validation.ok) {
+    if (!titleValidation.ok || !urlValidation.ok) {
       return { ok: false, errors };
     }
 
+    if (!options?.allowNonPlaylist && urlValidation.warning) {
+      return {
+        ok: false,
+        needsConfirmation: true,
+        warning: urlValidation.warning,
+      };
+    }
+
+    const idSuffix = urlValidation.playlistId ?? "link";
     const newLink: LinkItem = {
-      id: `link-playlist-${validation.playlistId}-${Date.now()}`,
-      title: trimmedTitle,
-      url: validation.normalizedUrl,
+      id: `link-${idSuffix}-${Date.now()}`,
+      title: titleValidation.trimmedTitle,
+      url: urlValidation.normalizedUrl,
       createdAt: new Date().toISOString(),
     };
 

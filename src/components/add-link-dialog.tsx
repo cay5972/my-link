@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Plus } from "lucide-react";
+import { AlertTriangle, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -13,19 +13,45 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import {
+  MAX_TITLE_LENGTH,
+  validateLinkTitle,
+  validateYoutubePlaylistUrl,
+} from "@/lib/youtube";
 import { useLinkStore, type AddLinkErrors } from "@/store/use-link-store";
 
 export function AddLinkDialog() {
+  const links = useLinkStore((state) => state.links);
   const addPlaylistLink = useLinkStore((state) => state.addPlaylistLink);
+
   const [open, setOpen] = React.useState(false);
   const [title, setTitle] = React.useState("");
   const [url, setUrl] = React.useState("");
   const [errors, setErrors] = React.useState<AddLinkErrors>({});
+  const [confirmMessage, setConfirmMessage] = React.useState<string | null>(
+    null
+  );
+
+  const titleInputRef = React.useRef<HTMLInputElement>(null);
+  const urlInputRef = React.useRef<HTMLInputElement>(null);
+
+  const existingTitles = React.useMemo(
+    () => links.map((item) => item.title),
+    [links]
+  );
+  const existingUrls = React.useMemo(
+    () => links.map((item) => item.url),
+    [links]
+  );
+
+  const trimmedTitleLength = title.trim().length;
+  const isTitleTooLong = trimmedTitleLength > MAX_TITLE_LENGTH;
 
   const resetForm = () => {
     setTitle("");
     setUrl("");
     setErrors({});
+    setConfirmMessage(null);
   };
 
   const handleOpenChange = (nextOpen: boolean) => {
@@ -35,17 +61,51 @@ export function AddLinkDialog() {
     }
   };
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const result = addPlaylistLink(title, url);
+  const validateTitleField = (value: string) => {
+    const result = validateLinkTitle(value, existingTitles);
+    setErrors((prev) => ({
+      ...prev,
+      title: result.ok ? undefined : result.error,
+    }));
+  };
 
-    if (!result.ok) {
-      setErrors(result.errors ?? {});
+  const validateUrlField = (value: string) => {
+    const result = validateYoutubePlaylistUrl(value, existingUrls);
+    setErrors((prev) => ({
+      ...prev,
+      url: result.ok ? undefined : result.error,
+    }));
+  };
+
+  const submitLink = (allowNonPlaylist: boolean) => {
+    const result = addPlaylistLink(title, url, { allowNonPlaylist });
+
+    if (result.ok) {
+      resetForm();
+      setOpen(false);
       return;
     }
 
-    resetForm();
-    setOpen(false);
+    if (result.needsConfirmation && result.warning) {
+      setErrors({});
+      setConfirmMessage(result.warning);
+      return;
+    }
+
+    setConfirmMessage(null);
+    const nextErrors = result.errors ?? {};
+    setErrors(nextErrors);
+
+    if (nextErrors.title) {
+      titleInputRef.current?.focus();
+    } else if (nextErrors.url) {
+      urlInputRef.current?.focus();
+    }
+  };
+
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    submitLink(false);
   };
 
   return (
@@ -74,22 +134,37 @@ export function AddLinkDialog() {
 
         <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
-            <label
-              htmlFor="playlist-title"
-              className="text-[13px] font-semibold text-foreground"
-            >
-              제목
-            </label>
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="playlist-title"
+                className="text-[13px] font-semibold text-foreground"
+              >
+                제목
+              </label>
+              <span
+                className={`font-mono text-[11px] ${
+                  isTitleTooLong
+                    ? "font-semibold text-destructive"
+                    : "text-muted-foreground"
+                }`}
+              >
+                {trimmedTitleLength}/{MAX_TITLE_LENGTH}
+              </span>
+            </div>
             <Input
+              ref={titleInputRef}
               id="playlist-title"
               type="text"
               value={title}
               onChange={(event) => {
-                setTitle(event.target.value);
+                const nextValue = event.target.value;
+                setTitle(nextValue);
+                if (confirmMessage) setConfirmMessage(null);
                 if (errors.title) {
-                  setErrors((prev) => ({ ...prev, title: undefined }));
+                  validateTitleField(nextValue);
                 }
               }}
+              onBlur={() => validateTitleField(title)}
               placeholder="예: 미적분학 강의"
               aria-invalid={Boolean(errors.title)}
               aria-describedby={errors.title ? "playlist-title-error" : undefined}
@@ -111,18 +186,22 @@ export function AddLinkDialog() {
               htmlFor="playlist-url"
               className="text-[13px] font-semibold text-foreground"
             >
-              유튜브 재생목록 주소
+              주소
             </label>
             <Input
+              ref={urlInputRef}
               id="playlist-url"
               type="url"
               value={url}
               onChange={(event) => {
-                setUrl(event.target.value);
+                const nextValue = event.target.value;
+                setUrl(nextValue);
+                if (confirmMessage) setConfirmMessage(null);
                 if (errors.url) {
-                  setErrors((prev) => ({ ...prev, url: undefined }));
+                  validateUrlField(nextValue);
                 }
               }}
+              onBlur={() => validateUrlField(url)}
               placeholder="https://www.youtube.com/playlist?list=..."
               aria-invalid={Boolean(errors.url)}
               aria-describedby={errors.url ? "playlist-url-error" : undefined}
@@ -138,18 +217,56 @@ export function AddLinkDialog() {
             )}
           </div>
 
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => handleOpenChange(false)}
+          {confirmMessage && (
+            <div
+              role="alert"
+              className="flex flex-col gap-3 rounded-[10px] border border-brand-border bg-muted p-3"
             >
-              취소
-            </Button>
-            <Button type="submit" variant="default">
-              추가하기
-            </Button>
-          </DialogFooter>
+              <div className="flex items-start gap-2 text-[12px] leading-[18px] text-foreground">
+                <AlertTriangle
+                  aria-hidden="true"
+                  className="mt-0.5 size-4 shrink-0 text-brand-text"
+                />
+                <p>{confirmMessage}</p>
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    setConfirmMessage(null);
+                    urlInputRef.current?.focus();
+                  }}
+                >
+                  다시 입력
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="default"
+                  onClick={() => submitLink(true)}
+                >
+                  그래도 추가
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {!confirmMessage && (
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => handleOpenChange(false)}
+              >
+                취소
+              </Button>
+              <Button type="submit" variant="default">
+                추가하기
+              </Button>
+            </DialogFooter>
+          )}
         </form>
       </DialogContent>
     </Dialog>
