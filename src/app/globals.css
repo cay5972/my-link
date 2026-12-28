@@ -1,4 +1,8 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
 
 /* 치지직 디자인 토큰 (design.md 기준: 다크 기본, [data-theme="light"] 라이트) */
 :root {
@@ -30,6 +34,40 @@
   --shadow-level-3: 0 3px 9px 3px oklch(0 0 0 / 0.2), 0 3px 3px 0 oklch(0 0 0 / 0.3);
   --interaction-darken-hover: rgba(0, 0, 0, 0.05);
   --interaction-lighten-hover: rgba(255, 255, 255, 0.05);
+
+  /* shadcn/ui 시맨틱 토큰 -> design.md (치지직) 통합 매핑 */
+  --background: var(--bg-weak);
+  --foreground: var(--text-primary);
+  --card: var(--bg-base);
+  --card-foreground: var(--text-primary);
+  --popover: var(--surface-weaker);
+  --popover-foreground: var(--text-primary);
+  --primary: var(--brand-fill);
+  --primary-foreground: var(--brand-fill-text);
+  --secondary: var(--surface-base);
+  --secondary-foreground: var(--text-primary);
+  --muted: var(--surface-weaker);
+  --muted-foreground: var(--text-tertiary);
+  --accent: var(--surface-weak);
+  --accent-foreground: var(--text-primary);
+  --destructive: #e02020;
+  --border: var(--border-weak);
+  --input: var(--border-weak);
+  --ring: var(--brand-base);
+  --chart-1: var(--brand-fill);
+  --chart-2: var(--brand-stronger);
+  --chart-3: var(--brand-strong);
+  --chart-4: var(--brand-base);
+  --chart-5: var(--text-tertiary);
+  --radius: 0.75rem;
+  --sidebar: var(--bg-base);
+  --sidebar-foreground: var(--text-primary);
+  --sidebar-primary: var(--brand-fill);
+  --sidebar-primary-foreground: var(--brand-fill-text);
+  --sidebar-accent: var(--surface-weak);
+  --sidebar-accent-foreground: var(--text-primary);
+  --sidebar-border: var(--border-weak);
+  --sidebar-ring: var(--brand-base);
 }
 
 [data-theme="light"] {
@@ -64,10 +102,51 @@
 }
 
 @theme inline {
-  --color-background: var(--bg-base);
-  --color-foreground: var(--text-primary);
-  --font-sans: "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Helvetica Neue", Helvetica, NanumGothic, "Malgun Gothic", sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-brand-text: var(--brand-text);
+  --color-brand-border: var(--brand-base);
+  --shadow-card: var(--shadow-card);
+  --shadow-level-3: var(--shadow-level-3);
+  --font-sans: var(--font-sans);
   --font-mono: var(--font-geist-mono);
+  --font-heading: var(--font-sans);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
 body {
@@ -96,4 +175,37 @@ body {
 
 .btn-chzzk-secondary:hover {
   background-image: linear-gradient(var(--interaction-lighten-hover), var(--interaction-lighten-hover));
+}
+
+.dark {
+  --background: var(--bg-weak);
+  --foreground: var(--text-primary);
+  --card: var(--bg-base);
+  --card-foreground: var(--text-primary);
+  --popover: var(--surface-weaker);
+  --popover-foreground: var(--text-primary);
+  --primary: var(--brand-fill);
+  --primary-foreground: var(--brand-fill-text);
+  --secondary: var(--surface-base);
+  --secondary-foreground: var(--text-primary);
+  --muted: var(--surface-weaker);
+  --muted-foreground: var(--text-tertiary);
+  --accent: var(--surface-weak);
+  --accent-foreground: var(--text-primary);
+  --destructive: #e02020;
+  --border: var(--border-weak);
+  --input: var(--border-weak);
+  --ring: var(--brand-base);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
 }
