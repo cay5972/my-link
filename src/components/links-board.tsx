@@ -120,7 +120,7 @@ export function LinksBoard() {
                 : "transition-opacity"
             }
           >
-            <LinkList links={links} />
+            <LinkList links={links} showActions={isOwner} />
           </div>
         )}
         {isOwner && <AddLinkDialog />}

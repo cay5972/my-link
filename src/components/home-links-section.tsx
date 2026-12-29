@@ -78,7 +78,7 @@ export function HomeLinksSection() {
               : "transition-opacity"
           }
         >
-          <LinkList links={links} />
+          <LinkList links={links} showActions />
         </div>
       )}
 

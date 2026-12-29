@@ -3,11 +3,14 @@
 import {
   addDoc,
   collection,
+  deleteDoc,
+  doc,
   getDocs,
   orderBy,
   query,
   serverTimestamp,
   Timestamp,
+  updateDoc,
 } from "firebase/firestore";
 import { create } from "zustand";
 import {
@@ -40,6 +43,11 @@ interface AddLinkResult {
   warning?: string;
 }
 
+interface DeleteLinkResult {
+  ok: boolean;
+  error?: string;
+}
+
 interface LinkStoreState {
   profile: ProfileData;
   links: LinkItem[];
@@ -56,6 +64,13 @@ interface LinkStoreState {
     rawUrl: string,
     options?: AddLinkOptions
   ) => Promise<AddLinkResult>;
+  updatePlaylistLink: (
+    id: string,
+    rawTitle: string,
+    rawUrl: string,
+    options?: AddLinkOptions
+  ) => Promise<AddLinkResult>;
+  deletePlaylistLink: (id: string) => Promise<DeleteLinkResult>;
 }
 
 const ANONYMOUS_LINKS_COLLECTION = collection(db, "users", "anonymous", "links");
@@ -193,6 +208,100 @@ export const useLinkStore = create<LinkStoreState>((set, get) => ({
         errors: {
           form: "Firestore에 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.",
         },
+      };
+    }
+  },
+
+  updatePlaylistLink: async (id, rawTitle, rawUrl, options) => {
+    const { links, isSaving } = get();
+    if (isSaving) {
+      return { ok: false };
+    }
+
+    const otherLinks = links.filter((item) => item.id !== id);
+    const titleValidation = validateLinkTitle(
+      rawTitle,
+      otherLinks.map((item) => item.title)
+    );
+    const urlValidation = validateYoutubePlaylistUrl(
+      rawUrl,
+      otherLinks.map((item) => item.url)
+    );
+
+    const errors: AddLinkErrors = {};
+    if (!titleValidation.ok) {
+      errors.title = titleValidation.error;
+    }
+    if (!urlValidation.ok) {
+      errors.url = urlValidation.error;
+    }
+
+    if (!titleValidation.ok || !urlValidation.ok) {
+      return { ok: false, errors };
+    }
+
+    if (!options?.allowNonPlaylist && urlValidation.warning) {
+      return {
+        ok: false,
+        needsConfirmation: true,
+        warning: urlValidation.warning,
+      };
+    }
+
+    set({ isSaving: true });
+    try {
+      await updateDoc(doc(ANONYMOUS_LINKS_COLLECTION, id), {
+        title: titleValidation.trimmedTitle,
+        url: urlValidation.normalizedUrl,
+        updatedAt: serverTimestamp(),
+      });
+
+      set((state) => ({
+        links: state.links.map((item) =>
+          item.id === id
+            ? {
+                ...item,
+                title: titleValidation.trimmedTitle,
+                url: urlValidation.normalizedUrl,
+              }
+            : item
+        ),
+        isSaving: false,
+      }));
+      void get().fetchLinks({ isRefresh: true });
+      return { ok: true };
+    } catch {
+      set({ isSaving: false });
+      return {
+        ok: false,
+        errors: {
+          form: "Firestore에서 수정하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+        },
+      };
+    }
+  },
+
+  deletePlaylistLink: async (id) => {
+    const { isSaving } = get();
+    if (isSaving) {
+      return { ok: false };
+    }
+
+    set({ isSaving: true });
+    try {
+      await deleteDoc(doc(ANONYMOUS_LINKS_COLLECTION, id));
+
+      set((state) => ({
+        links: state.links.filter((item) => item.id !== id),
+        isSaving: false,
+      }));
+      void get().fetchLinks({ isRefresh: true });
+      return { ok: true };
+    } catch {
+      set({ isSaving: false });
+      return {
+        ok: false,
+        error: "Firestore에서 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.",
       };
     }
   },
