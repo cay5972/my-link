@@ -6,7 +6,8 @@ import {
   signOut,
   type User,
 } from "firebase/auth";
-import { doc, serverTimestamp, setDoc } from "firebase/firestore";
+import { deleteField, doc, serverTimestamp, setDoc } from "firebase/firestore";
+import { toast } from "sonner";
 import { create } from "zustand";
 import { auth, db, googleProvider } from "@/lib/firebase";
 import { useLinkStore } from "@/store/use-link-store";
@@ -51,20 +52,35 @@ function isUserClosedPopup(error: unknown): boolean {
   );
 }
 
+/**
+ * 공개 프로필(`users/{uid}`)과 비공개 계정 정보(`users/{uid}/private/account`)를 분리해 저장합니다.
+ * - `users/{uid}`: displayName, photoURL, updatedAt (기존 email 필드가 있다면 deleteField로 제거)
+ * - `users/{uid}/private/account`: email, updatedAt
+ */
 async function syncUserProfile(firebaseUser: User): Promise<void> {
   const displayName =
     firebaseUser.email?.split("@")[0] || firebaseUser.displayName || "사용자";
 
-  await setDoc(
-    doc(db, "users", firebaseUser.uid),
-    {
-      displayName,
-      email: firebaseUser.email ?? "",
-      photoURL: firebaseUser.photoURL ?? null,
-      updatedAt: serverTimestamp(),
-    },
-    { merge: true }
-  );
+  await Promise.all([
+    setDoc(
+      doc(db, "users", firebaseUser.uid),
+      {
+        displayName,
+        photoURL: firebaseUser.photoURL ?? null,
+        email: deleteField(),
+        updatedAt: serverTimestamp(),
+      },
+      { merge: true }
+    ),
+    setDoc(
+      doc(db, "users", firebaseUser.uid, "private", "account"),
+      {
+        email: firebaseUser.email ?? "",
+        updatedAt: serverTimestamp(),
+      },
+      { merge: true }
+    ),
+  ]);
 }
 
 /**
@@ -112,10 +128,12 @@ export const useAuthStore = create<AuthStoreState>((set, get) => ({
         return;
       }
 
+      const message = getFirebaseAuthErrorMessage(error);
       set({
         isAuthPending: false,
-        authError: getFirebaseAuthErrorMessage(error),
+        authError: message,
       });
+      toast.error(message);
     }
   },
 
@@ -128,11 +146,14 @@ export const useAuthStore = create<AuthStoreState>((set, get) => ({
     try {
       await signOut(auth);
       set({ isAuthPending: false, authError: null });
+      toast.success("로그아웃되었습니다.");
     } catch {
+      const message = "로그아웃 중 문제가 발생했습니다. 잠시 후 다시 시도해 주세요.";
       set({
         isAuthPending: false,
-        authError: "로그아웃 중 문제가 발생했습니다. 잠시 후 다시 시도해 주세요.",
+        authError: message,
       });
+      toast.error(message);
     }
   },
 

@@ -12,6 +12,7 @@ import {
   Timestamp,
   updateDoc,
 } from "firebase/firestore";
+import { toast } from "sonner";
 import { create } from "zustand";
 import {
   DEFAULT_PROFILE,
@@ -277,14 +278,17 @@ export const useLinkStore = create<LinkStoreState>((set, get) => ({
         links: [newLink, ...state.links],
         isSaving: false,
       }));
+      toast.success("링크가 추가되었습니다.");
       void get().fetchLinks({ isRefresh: true });
       return { ok: true };
     } catch {
+      const message = "Firestore에 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.";
       set({ isSaving: false });
+      toast.error(message);
       return {
         ok: false,
         errors: {
-          form: "Firestore에 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+          form: message,
         },
       };
     }
@@ -362,14 +366,17 @@ export const useLinkStore = create<LinkStoreState>((set, get) => ({
         ),
         isSaving: false,
       }));
+      toast.success("링크가 수정되었습니다.");
       void get().fetchLinks({ isRefresh: true });
       return { ok: true };
     } catch {
+      const message = "Firestore에서 수정하지 못했습니다. 잠시 후 다시 시도해 주세요.";
       set({ isSaving: false });
+      toast.error(message);
       return {
         ok: false,
         errors: {
-          form: "Firestore에서 수정하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+          form: message,
         },
       };
     }
@@ -401,13 +408,16 @@ export const useLinkStore = create<LinkStoreState>((set, get) => ({
         links: state.links.filter((item) => item.id !== id),
         isSaving: false,
       }));
+      toast.success("링크가 삭제되었습니다.");
       void get().fetchLinks({ isRefresh: true });
       return { ok: true };
     } catch {
+      const message = "Firestore에서 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.";
       set({ isSaving: false });
+      toast.error(message);
       return {
         ok: false,
-        error: "Firestore에서 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+        error: message,
       };
     }
   },

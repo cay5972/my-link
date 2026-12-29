@@ -84,7 +84,7 @@ export function HomeLanding() {
             profile.ts
           </span>
           <span
-            title={userEmail || displayName}
+            title={handle}
             className="max-w-[140px] truncate font-mono text-[11px] font-semibold tracking-normal text-brand-text sm:text-[12px]"
           >
             {handle}
@@ -93,7 +93,7 @@ export function HomeLanding() {
 
         {/* 본문 */}
         <div className="p-4 md:p-6">
-          {/* Google 계정 프로필 영역 */}
+          {/* 프로필 영역 */}
           <div className="flex items-center gap-3 sm:gap-4">
             <Avatar className="h-14 w-14 font-mono sm:h-16 sm:w-16 md:h-20 md:w-20">
               {user.photoURL ? (
@@ -113,53 +113,14 @@ export function HomeLanding() {
 
             <div className="min-w-0 flex-1">
               <span className="inline-flex h-5 items-center whitespace-nowrap rounded-[4px] border border-brand-border px-1.5 font-mono text-[10px] font-bold tracking-normal text-brand-text sm:px-2 sm:text-[11px]">
-                GOOGLE · PROFILE
+                MYLINK
               </span>
               <h1 className="mt-1 truncate text-[20px] font-bold leading-[28px] tracking-[-0.3px] text-foreground sm:mt-1.5 sm:text-[22px] sm:leading-[30px]">
                 {displayName}
               </h1>
               <p className="truncate font-mono text-[11px] leading-[16px] tracking-normal text-muted-foreground sm:text-[13px] sm:leading-[17px]">
-                {userEmail ? `// ${userEmail}` : "// logged in"}
+                {handle}
               </p>
-            </div>
-          </div>
-
-          {/* 코드 스타일 프로필 정보 */}
-          <div className="mt-4 overflow-hidden rounded-[8px] border border-border bg-muted p-3 font-mono text-[11px] leading-[19px] tracking-normal sm:mt-5 sm:p-4 sm:text-[13px] sm:leading-[20px]">
-            <div className="text-brand-text">
-              <p>{"/**"}</p>
-              <p
-                className="truncate pl-2"
-                title={`* ${displayName}님의 MyLink 프로필입니다.`}
-              >
-                {`* ${displayName}님의 MyLink 프로필입니다.`}
-              </p>
-              <p className="truncate pl-2" title="* 나만의 링크를 한곳에 모아 관리합니다.">
-                {"* 나만의 링크를 한곳에 모아 관리합니다."}
-              </p>
-              <p>{"*/"}</p>
-            </div>
-
-            <div className="mt-3 space-y-1 text-foreground/90 sm:mt-3.5">
-              <p className="truncate">
-                <span className="text-primary">const</span>{" "}
-                <span className="text-foreground">profile</span> = {"{"}
-              </p>
-              <p className="truncate pl-3 sm:pl-4" title={`name: "${displayName}",`}>
-                name:{" "}
-                <span className="text-muted-foreground">&quot;{displayName}&quot;</span>,
-              </p>
-              {userEmail && (
-                <p className="truncate pl-3 sm:pl-4" title={`email: "${userEmail}",`}>
-                  email:{" "}
-                  <span className="text-muted-foreground">&quot;{userEmail}&quot;</span>,
-                </p>
-              )}
-              <p className="truncate pl-3 sm:pl-4" title='provider: "google",'>
-                provider:{" "}
-                <span className="text-muted-foreground">&quot;google&quot;</span>,
-              </p>
-              <p>{"};"}</p>
             </div>
           </div>
 

@@ -41,7 +41,7 @@ export function LinksBoard() {
           user.email?.split("@")[0] || user.displayName || profile.name;
         return {
           name: displayName,
-          bio: user.email || profile.bio,
+          bio: `@${displayName}`,
           avatarText: displayName.slice(0, 1).toUpperCase(),
         };
       })()
