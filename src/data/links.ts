@@ -15,6 +15,7 @@ export interface LinkItem {
   title: string;
   url: string;
   createdAt: string;
+  updatedAt?: string;
 }
 
 /** PRD 시연용 기본 프로필 */

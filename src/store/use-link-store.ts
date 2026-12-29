@@ -49,6 +49,7 @@ interface DeleteLinkResult {
 }
 
 interface LinkStoreState {
+  userId: string | null;
   profile: ProfileData;
   links: LinkItem[];
   viewMode: ViewMode;
@@ -57,6 +58,7 @@ interface LinkStoreState {
   hasLoaded: boolean;
   loadError: string | null;
   isSaving: boolean;
+  setUserId: (uid: string | null) => void;
   setViewMode: (mode: ViewMode) => void;
   fetchLinks: (options?: { isRefresh?: boolean }) => Promise<void>;
   addPlaylistLink: (
@@ -73,15 +75,18 @@ interface LinkStoreState {
   deletePlaylistLink: (id: string) => Promise<DeleteLinkResult>;
 }
 
-const ANONYMOUS_LINKS_COLLECTION = collection(db, "users", "anonymous", "links");
+function getUserLinksCollection(uid: string) {
+  return collection(db, "users", uid, "links");
+}
 
 /**
  * 마이링크 상태 스토어
- * - 페이지 로드 시 Cloud Firestore(`users/anonymous/links`)에서 createdAt 최신순으로 불러옵니다.
- * - 링크 추가 시 Cloud Firestore(`users/anonymous/links`)에 저장 후 목록을 갱신합니다.
+ * - 로그인한 사용자의 Cloud Firestore(`users/{user.uid}/links`)에서 createdAt 최신순으로 불러옵니다.
+ * - 링크 추가/수정/삭제 시 `users/{user.uid}/links`에 반영 후 목록을 갱신합니다.
  * - 저장 필드: title, url, createdAt(serverTimestamp), updatedAt(serverTimestamp)
  */
 export const useLinkStore = create<LinkStoreState>((set, get) => ({
+  userId: null,
   profile: DEFAULT_PROFILE,
   links: [],
   viewMode: "owner",
@@ -91,9 +96,51 @@ export const useLinkStore = create<LinkStoreState>((set, get) => ({
   loadError: null,
   isSaving: false,
 
+  setUserId: (uid) => {
+    const prevUid = get().userId;
+    if (prevUid === uid) {
+      return;
+    }
+
+    if (!uid) {
+      set({
+        userId: null,
+        links: [],
+        isLoading: false,
+        isRefreshing: false,
+        hasLoaded: false,
+        loadError: null,
+        isSaving: false,
+      });
+      return;
+    }
+
+    set({
+      userId: uid,
+      links: [],
+      isLoading: false,
+      isRefreshing: false,
+      hasLoaded: false,
+      loadError: null,
+      isSaving: false,
+    });
+  },
+
   setViewMode: (mode) => set({ viewMode: mode }),
 
   fetchLinks: async (options) => {
+    const uid = get().userId;
+    if (!uid) {
+      set({
+        links: [],
+        isLoading: false,
+        isRefreshing: false,
+        hasLoaded: false,
+        loadError: null,
+      });
+      return;
+    }
+
     const isRefresh = options?.isRefresh ?? get().hasLoaded;
     set(
       isRefresh
@@ -102,11 +149,15 @@ export const useLinkStore = create<LinkStoreState>((set, get) => ({
     );
 
     try {
-      const linksQuery = query(
-        ANONYMOUS_LINKS_COLLECTION,
-        orderBy("createdAt", "desc")
-      );
+      const linksCollection = getUserLinksCollection(uid);
+      const linksQuery = query(linksCollection, orderBy("createdAt", "desc"));
       const snapshot = await getDocs(linksQuery);
+
+      // 비동기 조회 중 로그아웃되거나 계정이 바뀐 경우 이전 결과를 버립니다.
+      if (get().userId !== uid) {
+        return;
+      }
+
       const loadedLinks: LinkItem[] = snapshot.docs.map((doc) => {
         const data = doc.data();
         const createdAt =
@@ -115,12 +166,19 @@ export const useLinkStore = create<LinkStoreState>((set, get) => ({
             : typeof data.createdAt === "string"
               ? data.createdAt
               : "";
+        const updatedAt =
+          data.updatedAt instanceof Timestamp
+            ? data.updatedAt.toDate().toISOString()
+            : typeof data.updatedAt === "string"
+              ? data.updatedAt
+              : undefined;
 
         return {
           id: doc.id,
           title: typeof data.title === "string" ? data.title : "",
           url: typeof data.url === "string" ? data.url : "",
           createdAt,
+          updatedAt,
         };
       });
 
@@ -132,6 +190,10 @@ export const useLinkStore = create<LinkStoreState>((set, get) => ({
         loadError: null,
       });
     } catch {
+      if (get().userId !== uid) {
+        return;
+      }
+
       if (isRefresh) {
         set({ isRefreshing: false });
       } else {
@@ -145,7 +207,16 @@ export const useLinkStore = create<LinkStoreState>((set, get) => ({
   },
 
   addPlaylistLink: async (rawTitle, rawUrl, options) => {
-    const { links, isSaving } = get();
+    const { userId, links, isSaving } = get();
+    if (!userId) {
+      return {
+        ok: false,
+        errors: {
+          form: "로그인 후 링크를 추가할 수 있습니다.",
+        },
+      };
+    }
+
     if (isSaving) {
       return { ok: false };
     }
@@ -181,18 +252,25 @@ export const useLinkStore = create<LinkStoreState>((set, get) => ({
 
     set({ isSaving: true });
     try {
-      const docRef = await addDoc(ANONYMOUS_LINKS_COLLECTION, {
+      const linksCollection = getUserLinksCollection(userId);
+      const docRef = await addDoc(linksCollection, {
         title: titleValidation.trimmedTitle,
         url: urlValidation.normalizedUrl,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
 
+      if (get().userId !== userId) {
+        return { ok: false };
+      }
+
+      const now = new Date().toISOString();
       const newLink: LinkItem = {
         id: docRef.id,
         title: titleValidation.trimmedTitle,
         url: urlValidation.normalizedUrl,
-        createdAt: new Date().toISOString(),
+        createdAt: now,
+        updatedAt: now,
       };
 
       set((state) => ({
@@ -213,7 +291,16 @@ export const useLinkStore = create<LinkStoreState>((set, get) => ({
   },
 
   updatePlaylistLink: async (id, rawTitle, rawUrl, options) => {
-    const { links, isSaving } = get();
+    const { userId, links, isSaving } = get();
+    if (!userId) {
+      return {
+        ok: false,
+        errors: {
+          form: "로그인 후 링크를 수정할 수 있습니다.",
+        },
+      };
+    }
+
     if (isSaving) {
       return { ok: false };
     }
@@ -250,12 +337,18 @@ export const useLinkStore = create<LinkStoreState>((set, get) => ({
 
     set({ isSaving: true });
     try {
-      await updateDoc(doc(ANONYMOUS_LINKS_COLLECTION, id), {
+      const linksCollection = getUserLinksCollection(userId);
+      await updateDoc(doc(linksCollection, id), {
         title: titleValidation.trimmedTitle,
         url: urlValidation.normalizedUrl,
         updatedAt: serverTimestamp(),
       });
 
+      if (get().userId !== userId) {
+        return { ok: false };
+      }
+
+      const now = new Date().toISOString();
       set((state) => ({
         links: state.links.map((item) =>
           item.id === id
@@ -263,6 +356,7 @@ export const useLinkStore = create<LinkStoreState>((set, get) => ({
                 ...item,
                 title: titleValidation.trimmedTitle,
                 url: urlValidation.normalizedUrl,
+                updatedAt: now,
               }
             : item
         ),
@@ -282,14 +376,26 @@ export const useLinkStore = create<LinkStoreState>((set, get) => ({
   },
 
   deletePlaylistLink: async (id) => {
-    const { isSaving } = get();
+    const { userId, isSaving } = get();
+    if (!userId) {
+      return {
+        ok: false,
+        error: "로그인 후 링크를 삭제할 수 있습니다.",
+      };
+    }
+
     if (isSaving) {
       return { ok: false };
     }
 
     set({ isSaving: true });
     try {
-      await deleteDoc(doc(ANONYMOUS_LINKS_COLLECTION, id));
+      const linksCollection = getUserLinksCollection(userId);
+      await deleteDoc(doc(linksCollection, id));
+
+      if (get().userId !== userId) {
+        return { ok: false };
+      }
 
       set((state) => ({
         links: state.links.filter((item) => item.id !== id),

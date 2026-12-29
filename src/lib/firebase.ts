@@ -1,5 +1,6 @@
 import { getApp, getApps, initializeApp, type FirebaseOptions } from "firebase/app";
 import { getAnalytics, isSupported, type Analytics } from "firebase/analytics";
+import { getAuth, GoogleAuthProvider } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 
 const firebaseConfig: FirebaseOptions = {
@@ -22,6 +23,17 @@ export const firebaseApp =
  * Cloud Firestore 인스턴스
  */
 export const db = getFirestore(firebaseApp);
+
+/**
+ * Firebase Auth 인스턴스
+ */
+export const auth = getAuth(firebaseApp);
+
+/**
+ * Google 소셜 로그인 프로바이더
+ */
+export const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: "select_account" });
 
 let analyticsInstance: Analytics | null = null;
 
